@@ -35,9 +35,10 @@ export class Pipeline {
 
   async generateSuggestion(
     messageId: string,
-    userContext?: string
+    userContext?: string,
+    messageOverride?: StoredMessage
   ): Promise<{ suggestion: Suggestion; response: GeneratedResponse }> {
-    const message = await this.storage.getMessage(messageId)
+    const message = messageOverride ?? await this.storage.getMessage(messageId)
     if (!message) throw new Error(`Message ${messageId} not found`)
 
     const history = await this.storage.getConversation(message.conversationId)
@@ -66,11 +67,11 @@ export class Pipeline {
     return { suggestion, response }
   }
 
-  async acceptSuggestion(suggestionId: string): Promise<string> {
+  async acceptSuggestion(suggestionId: string, msgOverride?: StoredMessage): Promise<string> {
     const suggestion = await this.getSuggestion(suggestionId)
     await this.storage.updateSuggestionFeedback(suggestionId, 'accepted')
 
-    const message = await this.storage.getMessage(suggestion.messageId)
+    const message = msgOverride ?? await this.storage.getMessage(suggestion.messageId)
     if (!message) throw new Error('Original message not found')
 
     const sentId = await this.platform.sendMessage({
@@ -94,11 +95,11 @@ export class Pipeline {
     return sentId
   }
 
-  async editAndSend(suggestionId: string, editedContent: string): Promise<string> {
+  async editAndSend(suggestionId: string, editedContent: string, msgOverride?: StoredMessage): Promise<string> {
     const suggestion = await this.getSuggestion(suggestionId)
     await this.storage.updateSuggestionFeedback(suggestionId, 'edited', editedContent)
 
-    const message = await this.storage.getMessage(suggestion.messageId)
+    const message = msgOverride ?? await this.storage.getMessage(suggestion.messageId)
     if (!message) throw new Error('Original message not found')
 
     const sentId = await this.platform.sendMessage({

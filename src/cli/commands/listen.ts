@@ -115,7 +115,7 @@ export async function listenCommand(
       console.log(chalk.cyan(`\n💭 Generating response for ${entry.storedMsg.contactName}...`))
 
       try {
-        const result = await pipeline.generateSuggestion(entry.msgId, context)
+        const result = await pipeline.generateSuggestion(entry.msgId, context, entry.storedMsg)
         console.log(chalk.green('\n💡 Suggested response:\n'))
         console.log(chalk.white(result.response.content))
         console.log()
@@ -134,7 +134,7 @@ export async function listenCommand(
         ])
 
         if (decision === 'accept') {
-          const sentId = await pipeline.acceptSuggestion(result.suggestion.id)
+          const sentId = await pipeline.acceptSuggestion(result.suggestion.id, entry.storedMsg)
           console.log(chalk.green(`✓ Response sent! (id: ${sentId})`))
         } else if (decision === 'edit') {
           const { edited } = await prompt<{ edited: string }>([
@@ -146,7 +146,7 @@ export async function listenCommand(
             },
           ])
           if (edited.trim()) {
-            const sentId = await pipeline.editAndSend(result.suggestion.id, edited)
+            const sentId = await pipeline.editAndSend(result.suggestion.id, edited, entry.storedMsg)
             console.log(chalk.green(`✓ Edited response sent! (id: ${sentId})`))
           }
         } else {

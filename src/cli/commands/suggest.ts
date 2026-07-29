@@ -23,7 +23,7 @@ export async function suggestCommand(
 
     console.log(chalk.cyan(`\n💭 Generating response for ${message.contactName}...\n`))
 
-    const result = await pipeline.generateSuggestion(messageId, context)
+    const result = await pipeline.generateSuggestion(messageId, context, message)
 
     console.log(chalk.green('💡 Suggested response:\n'))
     console.log(chalk.white(result.response.content))
@@ -44,7 +44,7 @@ export async function suggestCommand(
     ])
 
     if (decision === 'accept') {
-      await pipeline.acceptSuggestion(result.suggestion.id)
+      await pipeline.acceptSuggestion(result.suggestion.id, message)
       console.log(chalk.green('\n✓ Response sent!'))
     } else if (decision === 'edit') {
       const { edited } = await prompt<{ edited: string }>([
@@ -56,7 +56,7 @@ export async function suggestCommand(
         },
       ])
       if (edited.trim()) {
-        await pipeline.editAndSend(result.suggestion.id, edited)
+        await pipeline.editAndSend(result.suggestion.id, edited, message)
         console.log(chalk.green('\n✓ Edited response sent!'))
       }
     } else {
