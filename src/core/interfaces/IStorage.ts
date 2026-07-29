@@ -10,5 +10,6 @@ export interface IStorage {
   getOrCreateConversation(platform: string, contactId: string, contactName: string): Promise<string>
   getMessage(id: string): Promise<StoredMessage | null>
   getSuggestion(id: string): Promise<Suggestion | null>
+  getPendingMessages(): Promise<StoredMessage[]>
   close(): Promise<void>
 }

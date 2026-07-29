@@ -6,11 +6,13 @@ import type { IStorage } from '../../core/interfaces/IStorage.js'
 import type { StoredMessage } from '../../core/types.js'
 import { Pipeline } from '../../pipeline/index.js'
 
-interface PendingEntry {
+interface PendingChat {
   index: number
-  msgId: string
-  storedMsg: StoredMessage
-  timestamp: Date
+  conversationId: string
+  contactName: string
+  contactId: string
+  messages: StoredMessage[]
+  latestTimestamp: Date
 }
 
 export async function listenCommand(
@@ -19,8 +21,33 @@ export async function listenCommand(
   storage: IStorage
 ): Promise<void> {
   const pipeline = new Pipeline(platform, provider, storage)
-  const pending: PendingEntry[] = []
-  let msgCounter = 0
+  const chats: PendingChat[] = []
+  let chatCounter = 0
+
+  const stored = await storage.getPendingMessages()
+  for (const msg of stored) {
+    if (!msg.id) continue
+    const existing = chats.find((c) => c.conversationId === msg.conversationId)
+    if (existing) {
+      existing.messages.push(msg)
+      existing.messages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      if (msg.createdAt > existing.latestTimestamp) existing.latestTimestamp = msg.createdAt
+    } else {
+      chatCounter++
+      chats.push({
+        index: chatCounter,
+        conversationId: msg.conversationId,
+        contactName: msg.contactName,
+        contactId: msg.contactId,
+        messages: [msg],
+        latestTimestamp: msg.createdAt,
+      })
+    }
+  }
+  if (stored.length > 0) {
+    const total = chats.reduce((s, c) => s + c.messages.length, 0)
+    console.log(chalk.dim(`  Restored ${chats.length} chat(s) (${total} pending message(s))`))
+  }
 
   console.log(chalk.bold('\n📡 Starting WhatsApp listener...\n'))
 
@@ -28,21 +55,27 @@ export async function listenCommand(
     console.log(chalk.dim(`  callback invoked: from="${msg.fromName}" id="${msg.id}" content="${msg.content.slice(0, 60)}"`))
     try {
       const stored = await pipeline.handleIncomingMessage(msg)
-      msgCounter++
-      console.log(chalk.dim(`  stored.id="${stored.id}" counter=${msgCounter}`))
 
-      pending.push({
-        index: msgCounter,
-        msgId: stored.id,
-        storedMsg: stored,
-        timestamp: new Date(),
-      })
-
-      console.log(
-        chalk.cyan(`\n[${msgCounter}] 📩 ${chalk.bold(msg.fromName)}:`),
-        chalk.dim(msg.content.length > 80 ? msg.content.slice(0, 80) + '...' : msg.content)
-      )
-      console.log(chalk.dim(`  /suggest ${msgCounter} to generate a response`))
+      const existing = chats.find((c) => c.conversationId === stored.conversationId)
+      if (existing) {
+        existing.messages.push(stored)
+        existing.messages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        existing.latestTimestamp = stored.createdAt
+        console.log(chalk.cyan(`\n💬 ${chalk.bold(msg.fromName)}: ${chalk.dim(msg.content.length > 80 ? msg.content.slice(0, 80) + '...' : msg.content)}`))
+        console.log(chalk.dim(`  [${existing.index}] ${existing.messages.length} message(s) — /suggest ${existing.index}`))
+      } else {
+        chatCounter++
+        chats.push({
+          index: chatCounter,
+          conversationId: stored.conversationId,
+          contactName: msg.fromName,
+          contactId: msg.from,
+          messages: [stored],
+          latestTimestamp: stored.createdAt,
+        })
+        console.log(chalk.cyan(`\n[${chatCounter}] 💬 ${chalk.bold(msg.fromName)}: ${chalk.dim(msg.content.length > 80 ? msg.content.slice(0, 80) + '...' : msg.content)}`))
+        console.log(chalk.dim(`  /suggest ${chatCounter} to generate a response`))
+      }
     } catch (err) {
       console.error(chalk.red('Error handling message:'), err)
     }
@@ -80,20 +113,22 @@ export async function listenCommand(
 
     if (trimmed === '/help') {
       console.log(chalk.bold('\nCommands:'))
-      console.log('  /suggest <id> [--context "..."]  Generate a response')
-      console.log('  /list                              Show pending messages')
-      console.log('  /help                              Show this help')
-      console.log('  /quit                              Disconnect and exit')
+      console.log('  /suggest <chat-id> [--context "..."]  Generate a response')
+      console.log('  /list                                 Show pending chats')
+      console.log('  /help                                 Show this help')
+      console.log('  /quit                                 Disconnect and exit')
       continue
     }
 
     if (trimmed === '/list') {
-      if (pending.length === 0) {
-        console.log(chalk.dim('No pending messages'))
+      if (chats.length === 0) {
+        console.log(chalk.dim('No pending chats'))
       } else {
-        for (const entry of pending) {
+        for (const chat of chats) {
+          const count = chat.messages.length
+          const last = chat.messages[count - 1]
           console.log(
-            `  [${entry.index}] ${chalk.bold(entry.storedMsg.contactName)}: ${chalk.dim(entry.storedMsg.content.slice(0, 60))}`
+            `  [${chat.index}] ${chalk.bold(chat.contactName)} (${count} message${count > 1 ? 's' : ''}): ${chalk.dim(last.content.slice(0, 60))}`
           )
         }
       }
@@ -105,17 +140,18 @@ export async function listenCommand(
       const idx = parseInt(suggestMatch[1])
       const context = suggestMatch[2]
 
-      const entry = pending.find((e) => e.index === idx)
-      if (!entry) {
-        console.log(chalk.red(`Invalid id: ${idx}. Use /list to see available messages.`))
+      const chat = chats.find((c) => c.index === idx)
+      if (!chat) {
+        console.log(chalk.red(`Invalid id: ${idx}. Use /list to see available chats.`))
         continue
       }
 
-      console.log(chalk.dim(`  msgId="${entry.msgId}" len=${pending.length} entries`))
-      console.log(chalk.cyan(`\n💭 Generating response for ${entry.storedMsg.contactName}...`))
+      const lastMsg = chat.messages[chat.messages.length - 1]
+
+      console.log(chalk.cyan(`\n💭 Generating response for ${chat.contactName}...`))
 
       try {
-        const result = await pipeline.generateSuggestion(entry.msgId, context, entry.storedMsg)
+        const result = await pipeline.generateSuggestion(lastMsg.id, context, lastMsg)
         console.log(chalk.green('\n💡 Suggested response:\n'))
         console.log(chalk.white(result.response.content))
         console.log()
@@ -134,7 +170,7 @@ export async function listenCommand(
         ])
 
         if (decision === 'accept') {
-          const sentId = await pipeline.acceptSuggestion(result.suggestion.id, entry.storedMsg)
+          const sentId = await pipeline.acceptSuggestion(result.suggestion.id, lastMsg)
           console.log(chalk.green(`✓ Response sent! (id: ${sentId})`))
         } else if (decision === 'edit') {
           const { edited } = await prompt<{ edited: string }>([
@@ -146,13 +182,15 @@ export async function listenCommand(
             },
           ])
           if (edited.trim()) {
-            const sentId = await pipeline.editAndSend(result.suggestion.id, edited, entry.storedMsg)
+            const sentId = await pipeline.editAndSend(result.suggestion.id, edited, lastMsg)
             console.log(chalk.green(`✓ Edited response sent! (id: ${sentId})`))
           }
         } else {
           await pipeline.rejectSuggestion(result.suggestion.id)
           console.log(chalk.yellow('✗ Response rejected'))
         }
+
+        chats.splice(chats.indexOf(chat), 1)
       } catch (err) {
         console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`))
       }

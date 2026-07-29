@@ -1,6 +1,9 @@
+import crypto from 'node:crypto'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import WhatsAppWeb from 'whatsapp-web.js'
 type ClientType = InstanceType<typeof WhatsAppWeb.Client>
-const { Client, NoAuth } = WhatsAppWeb
+const { Client, LocalAuth } = WhatsAppWeb
 import QRCode from 'qrcode'
 import chalk from 'chalk'
 import type { IMessagePlatform } from '../../core/interfaces/IMessagePlatform.js'
@@ -26,7 +29,7 @@ export class WhatsappPlatform implements IMessagePlatform {
   private messageCallback: ((message: IncomingMessage) => void) | null = null
   private qrResolve: (() => void) | null = null
 
-  constructor() {
+  constructor(sessionPath?: string) {
     const chromePath = findChromePath()
     const puppeteerOpts: Record<string, any> = {
       headless: true,
@@ -35,7 +38,9 @@ export class WhatsappPlatform implements IMessagePlatform {
     if (chromePath) puppeteerOpts.executablePath = chromePath
 
     this.client = new Client({
-      authStrategy: new NoAuth(),
+      authStrategy: new LocalAuth({
+        dataPath: sessionPath || join(homedir(), '.config', 'message-assistant', 'session'),
+      }),
       puppeteer: puppeteerOpts,
     })
 
@@ -85,19 +90,9 @@ export class WhatsappPlatform implements IMessagePlatform {
         return
       }
 
-      if (msg.from.endsWith('@broadcast') || msg.from.endsWith('@g.us')) {
-        console.log(chalk.dim(`  → skipped (broadcast/group)`))
+      if (msg.from.endsWith('@broadcast')) {
+        console.log(chalk.dim(`  → skipped (broadcast)`))
         return
-      }
-
-      try {
-        const chat = await msg.getChat()
-        if (chat.isGroup) {
-          console.log(chalk.dim(`  → skipped (group)`))
-          return
-        }
-      } catch (e) {
-        console.log(chalk.dim(`  → getChat() failed: ${e}, proceeding without chat check`))
       }
 
       let contactName = msg.from
@@ -109,7 +104,7 @@ export class WhatsappPlatform implements IMessagePlatform {
       }
 
       this.messageCallback({
-        id: msg.id._serialized,
+        id: msg.id?._serialized || crypto.randomUUID(),
         platform: 'whatsapp',
         from: msg.from,
         fromName: contactName,

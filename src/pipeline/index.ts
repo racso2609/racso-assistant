@@ -42,9 +42,10 @@ export class Pipeline {
     if (!message) throw new Error(`Message ${messageId} not found`)
 
     const history = await this.storage.getConversation(message.conversationId)
+    const recent = history.slice(-10)
 
     const response = await this.provider.generateResponse({
-      messages: history.map((m) => ({
+      messages: recent.map((m) => ({
         role: m.role === 'received' ? 'user' : 'assistant',
         content: m.content,
       })),
@@ -55,7 +56,7 @@ export class Pipeline {
 
     const suggestion: Suggestion = {
       id: crypto.randomUUID(),
-      messageId,
+      messageId: message.id,
       provider: response.provider,
       model: response.model,
       suggestedContent: response.content,

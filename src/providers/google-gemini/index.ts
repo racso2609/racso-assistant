@@ -9,7 +9,7 @@ export class GeminiProvider implements IAIProvider {
   readonly model: string
   private client: GoogleGenerativeAI
 
-  constructor(apiKey: string, model = 'gemini-2.5-flash') {
+  constructor(apiKey: string, model = 'gemini-3.6-flash') {
     this.client = new GoogleGenerativeAI(apiKey)
     this.model = model
   }

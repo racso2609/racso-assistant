@@ -27,6 +27,11 @@ export class SQLiteStorage implements IStorage {
 
   private migrate(): void {
     this.db.exec(`
+      PRAGMA foreign_keys = ON;
+
+      DELETE FROM messages WHERE id IS NULL;
+      DELETE FROM suggestions WHERE message_id IS NULL;
+
       CREATE TABLE IF NOT EXISTS conversations (
         id TEXT PRIMARY KEY,
         platform TEXT NOT NULL,
@@ -94,6 +99,9 @@ export class SQLiteStorage implements IStorage {
   }
 
   async saveMessage(message: StoredMessage): Promise<void> {
+    if (!message.id) {
+      throw new StorageError(`Cannot save message with null/empty id`)
+    }
     this.db
       .prepare(
         `INSERT INTO messages (id, conversation_id, role, content, platform, contact_id, contact_name, created_at)
@@ -185,6 +193,22 @@ export class SQLiteStorage implements IStorage {
       messageCount: r.message_count,
       lastMessage: r.last_message,
     }))
+  }
+
+  async getPendingMessages(): Promise<StoredMessage[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT m.* FROM messages m
+         WHERE m.role = 'received'
+         AND NOT EXISTS (
+           SELECT 1 FROM suggestions s
+           WHERE s.message_id = m.id AND s.feedback IS NOT NULL
+         )
+         ORDER BY m.created_at ASC`
+      )
+      .all() as any[]
+
+    return rows.map(this.rowToMessage)
   }
 
   async getMessage(id: string): Promise<StoredMessage | null> {
