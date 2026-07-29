@@ -1,42 +1,52 @@
-<!-- headroom:rtk-instructions -->
-# RTK (Rust Token Killer) - Token-Optimized Commands
+# message-assistant
 
-When running shell commands, **always prefix with `rtk`**. This reduces context
-usage by 60-90% with zero behavior change. If rtk has no filter for a command,
-it passes through unchanged — so it is always safe to use.
+CLI tool (`ma`) that listens to WhatsApp messages, generates AI response suggestions via Google Gemini, and sends responses.
 
-## Key Commands
-```bash
-# Git (59-80% savings)
-rtk git status          rtk git diff            rtk git log
+## Install & setup
 
-# Files & Search (60-75% savings)
-rtk ls <path>           rtk read <file>         rtk grep <pattern>
-rtk find <pattern>      rtk diff <file>
+- Package manager: **pnpm** (ignore stale `package-lock.json` — migration artifact)
+- `pnpm-workspace.yaml` has `allowBuilds` for `better-sqlite3`, `esbuild`, `puppeteer` — may need user confirmation on first install
+- `pnpm install` (not `--frozen-lockfile`)
+- `pnpm link` registers the `ma` binary globally
+- Env vars `PUPPETEER_EXECUTABLE_PATH` / `CHROME_PATH` can point to a Chromium binary; otherwise a hardcoded playwright path for mac ARM64 is used
+- Config is stored at `~/.config/message-assistant/config.json` (created by `ma config` wizard)
+- SQLite DB at `~/.config/message-assistant/messages.db` (auto-created, WAL mode, inline schema via `better-sqlite3`)
+- WhatsApp session persists at `~/.config/message-assistant/session/` via LocalAuth
 
-# Test (90-99% savings) — shows failures only
-rtk pytest tests/       rtk cargo test          rtk test <cmd>
+## Commands
 
-# Build & Lint (80-90% savings) — shows errors only
-rtk tsc                 rtk lint                rtk cargo build
-rtk prettier --check    rtk mypy                rtk ruff check
+| Script | Action |
+|---|---|
+| `pnpm dev` | Run with `tsx src/index.ts` (dev) |
+| `pnpm build` | Bundle with `tsup` to `dist/` |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm start` | Run compiled `dist/index.js` |
 
-# Analysis (70-90% savings)
-rtk err <cmd>           rtk log <file>          rtk json <file>
-rtk summary <cmd>       rtk deps                rtk env
+CLI subcommands: `ma listen`, `ma suggest <message-id>`, `ma history [conversation-id]`, `ma config`.
 
-# GitHub (26-87% savings)
-rtk gh pr view <n>      rtk gh run list         rtk gh issue list
+## Architecture
 
-# Infrastructure (85% savings)
-rtk docker ps           rtk kubectl get         rtk docker logs <c>
-
-# Package managers (70-90% savings)
-rtk pip list            rtk pnpm install        rtk npm run <script>
+```
+src/index.ts          — entrypoint, dispatches to CLI or config wizard
+src/cli/index.ts      — commander-based CLI, wires all commands
+src/pipeline/index.ts — Pipeline class: handleIncomingMessage → generateSuggestion → accept/edit/reject
+src/core/interfaces/  — IAIProvider, IMessagePlatform, IStorage
+src/core/types.ts     — shared types (AppConfig, IncomingMessage, StoredMessage, etc.)
+src/providers/        — google-gemini (only implemented); Anthropic is a stub
+src/platforms/        — whatsapp (only implemented; uses whatsapp-web.js)
+src/storage/sqlite/   — SQLite via better-sqlite3 (raw SQL, no drizzle-kit/migrations)
+src/config/           — load/save config at ~/.config/message-assistant/config.json + inquirer wizard
+src/contacts/         — optional Google People API integration for /send
+src/pipeline/prompt.ts — system + user prompt builders (Spanish system prompt)
 ```
 
-## Rules
-- In command chains, prefix each segment: `rtk git add . && rtk git commit -m "msg"`
-- For debugging, use raw command without rtk prefix
-- `rtk proxy <cmd>` runs command without filtering but tracks usage
-<!-- /headroom:rtk-instructions -->
+## Listen REPL commands
+
+Within `ma listen`: `/suggest N [--context "..."]`, `/list`, `/send <query>`, `/help`, `/quit`.
+
+## State
+
+- No tests, no linter, no formatter configured.
+- Only `pnpm typecheck` is available for verification.
+- `drizzle-orm` is a runtime dep for its type helpers, but not used for schema/migrations.
+- System prompt is in Spanish — agent should preserve locale.
