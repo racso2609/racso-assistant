@@ -21,7 +21,10 @@ export async function listenCommand(
 
   console.log(chalk.bold('\n📡 Starting WhatsApp listener...\n'))
 
+  console.log(chalk.dim('  message callback registered'))
+
   platform.onMessage(async (msg) => {
+    console.log(chalk.dim(`  callback invoked: from=${msg.fromName} content="${msg.content.slice(0, 60)}"`))
     try {
       const stored = await pipeline.handleIncomingMessage(msg)
       msgCounter++
