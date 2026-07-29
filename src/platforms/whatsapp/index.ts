@@ -148,7 +148,7 @@ export class WhatsappPlatform implements IMessagePlatform {
     }
 
     const sent = await this.client.sendMessage(message.to, message.content)
-    return sent.id._serialized
+    return sent.id?._serialized || crypto.randomUUID()
   }
 
   onMessage(callback: (message: IncomingMessage) => void): void {
