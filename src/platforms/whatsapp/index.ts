@@ -1,10 +1,22 @@
 import WhatsAppWeb from 'whatsapp-web.js'
+type ClientType = InstanceType<typeof WhatsAppWeb.Client>
 const { Client, LocalAuth } = WhatsAppWeb
 import QRCode from 'qrcode'
 import chalk from 'chalk'
 import type { IMessagePlatform } from '../../core/interfaces/IMessagePlatform.js'
 import type { PlatformType, PlatformStatus, IncomingMessage, OutgoingMessage } from '../../core/types.js'
 import { PlatformError } from '../../core/errors.js'
+
+function findChromePath(): string | undefined {
+  const paths = [
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    process.env.CHROME_PATH,
+    '/Users/racso/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+  ]
+  for (const p of paths) {
+    if (p) return p
+  }
+}
 
 interface WhatsappConfig {
   sessionPath?: string
@@ -13,20 +25,24 @@ interface WhatsappConfig {
 export class WhatsappPlatform implements IMessagePlatform {
   readonly name = 'whatsapp'
   readonly platformType: PlatformType = 'whatsapp'
-  private client: Client
+  private client: ClientType
   private status: PlatformStatus = 'disconnected'
   private messageCallback: ((message: IncomingMessage) => void) | null = null
   private qrResolve: (() => void) | null = null
 
   constructor(config?: WhatsappConfig) {
+    const chromePath = findChromePath()
+    const puppeteerOpts: Record<string, any> = {
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    }
+    if (chromePath) puppeteerOpts.executablePath = chromePath
+
     this.client = new Client({
       authStrategy: new LocalAuth({
         dataPath: config?.sessionPath,
       }),
-      puppeteer: {
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      },
+      puppeteer: puppeteerOpts,
     })
 
     this.setupListeners()
@@ -62,7 +78,7 @@ export class WhatsappPlatform implements IMessagePlatform {
       }
     })
 
-    this.client.on('message', async (msg) => {
+    this.client.on('message', async (msg: any) => {
       if (msg.fromMe || !this.messageCallback) return
 
       if (msg.type === 'chat') {
