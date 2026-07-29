@@ -1,0 +1,37 @@
+{
+  "name": "message-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "ma": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsup src/index.ts --clean --dts",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "link": "npm link && echo 'Run `ma` from anywhere'"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "better-sqlite3": "^13.0.2",
+    "chalk": "^5.4.0",
+    "commander": "^12.1.0",
+    "drizzle-orm": "^0.38.0",
+    "inquirer": "^12.4.0",
+    "puppeteer": "^23.0.0",
+    "qrcode": "^1.5.4",
+    "whatsapp-web.js": "^1.26.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.6",
+    "drizzle-kit": "^0.30.0",
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+
+# macOS
+.DS_Store
+
+# Session data (WhatsApp auth)
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Editor
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

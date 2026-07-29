@@ -1,0 +1,125 @@
+import WhatsAppWeb from 'whatsapp-web.js'
+const { Client, LocalAuth } = WhatsAppWeb
+import QRCode from 'qrcode'
+import chalk from 'chalk'
+import type { IMessagePlatform } from '../../core/interfaces/IMessagePlatform.js'
+import type { PlatformType, PlatformStatus, IncomingMessage, OutgoingMessage } from '../../core/types.js'
+import { PlatformError } from '../../core/errors.js'
+
+interface WhatsappConfig {
+  sessionPath?: string
+}
+
+export class WhatsappPlatform implements IMessagePlatform {
+  readonly name = 'whatsapp'
+  readonly platformType: PlatformType = 'whatsapp'
+  private client: Client
+  private status: PlatformStatus = 'disconnected'
+  private messageCallback: ((message: IncomingMessage) => void) | null = null
+  private qrResolve: (() => void) | null = null
+
+  constructor(config?: WhatsappConfig) {
+    this.client = new Client({
+      authStrategy: new LocalAuth({
+        dataPath: config?.sessionPath,
+      }),
+      puppeteer: {
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      },
+    })
+
+    this.setupListeners()
+  }
+
+  private setupListeners(): void {
+    this.client.on('qr', async (qr: string) => {
+      this.status = 'connecting'
+      console.log(chalk.yellow('\n📱 Scan the QR code with WhatsApp:\n'))
+      try {
+        console.log(await QRCode.toString(qr, { type: 'terminal', small: true }))
+      } catch {
+        console.log(qr)
+      }
+      console.log(chalk.dim('Waiting for QR scan...'))
+    })
+
+    this.client.on('authenticated', () => {
+      console.log(chalk.green('✓ WhatsApp authenticated'))
+    })
+
+    this.client.on('auth_failure', (msg: string) => {
+      this.status = 'error'
+      console.error(chalk.red(`✗ Auth failure: ${msg}`))
+    })
+
+    this.client.on('ready', () => {
+      this.status = 'connected'
+      console.log(chalk.green('✓ WhatsApp connected'))
+      if (this.qrResolve) {
+        this.qrResolve()
+        this.qrResolve = null
+      }
+    })
+
+    this.client.on('message', async (msg) => {
+      if (msg.fromMe || !this.messageCallback) return
+
+      if (msg.type === 'chat') {
+        const contact = await msg.getContact()
+        const chat = await msg.getChat()
+
+        this.messageCallback({
+          id: msg.id._serialized,
+          platform: 'whatsapp',
+          from: msg.from,
+          fromName: contact.name || contact.pushname || msg.from,
+          content: msg.body,
+          timestamp: new Date(msg.timestamp * 1000),
+          conversationId: chat.id._serialized,
+        })
+      }
+    })
+
+    this.client.on('disconnected', (reason: string) => {
+      this.status = 'disconnected'
+      console.log(chalk.yellow(`⚠ WhatsApp disconnected: ${reason}`))
+    })
+  }
+
+  async connect(): Promise<void> {
+    if (this.status === 'connected') return
+
+    this.status = 'connecting'
+
+    await new Promise<void>((resolve, reject) => {
+      this.qrResolve = resolve
+      this.client.on('ready', () => resolve())
+      this.client.on('auth_failure', (msg: string) => reject(new PlatformError('whatsapp', msg)))
+
+      this.client.initialize().catch(reject)
+    })
+  }
+
+  async disconnect(): Promise<void> {
+    await this.client.destroy()
+    this.status = 'disconnected'
+  }
+
+  async sendMessage(message: OutgoingMessage): Promise<string> {
+    if (this.status !== 'connected') {
+      throw new PlatformError('whatsapp', 'Not connected')
+    }
+
+    const sent = await this.client.sendMessage(message.to, message.content)
+    return sent.id._serialized
+  }
+
+  onMessage(callback: (message: IncomingMessage) => void): void {
+    this.messageCallback = callback
+  }
+
+  getStatus(): PlatformStatus {
+    return this.status
+  }
+}
