@@ -64,10 +64,13 @@ export class SQLiteStorage implements IStorage {
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
       CREATE INDEX IF NOT EXISTS idx_suggestions_message ON suggestions(message_id);
     `);
-    // ALTER TABLE will throw if column already exists — catch silently
-    try {
-      this.db.exec(`ALTER TABLE messages ADD COLUMN responded_at TEXT`);
-    } catch {}
+
+    // Add responded_at column only if missing (ALTER throws if it already exists)
+    const columns = this.db.prepare('PRAGMA table_info(messages)').all() as { name: string }[];
+    const hasRespondedAt = columns.some((c) => c.name === 'responded_at');
+    if (!hasRespondedAt) {
+      this.db.exec('ALTER TABLE messages ADD COLUMN responded_at TEXT');
+    }
   }
   async getOrCreateConversation(
     platform: string,

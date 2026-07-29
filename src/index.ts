@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import 'dotenv/config';
 import { loadConfig } from './config/index.js';
 import { runWizard } from './config/wizard.js';
 import { runCLI } from './cli/index.js';

@@ -8,7 +8,8 @@ CLI tool (`ma`) that listens to WhatsApp messages, generates AI response suggest
 - `pnpm-workspace.yaml` has `allowBuilds` for `better-sqlite3`, `esbuild`, `puppeteer` — may need user confirmation on first install
 - `pnpm install` (not `--frozen-lockfile`)
 - `pnpm link` registers the `ma` binary globally
-- Env vars `PUPPETEER_EXECUTABLE_PATH` / `CHROME_PATH` can point to a Chromium binary; otherwise a hardcoded playwright path for mac ARM64 is used
+- Env vars `PUPPETEER_EXECUTABLE_PATH` / `CHROME_PATH` can point to a Chrome/Chromium binary; otherwise Chrome is auto-discovered across standard macOS/Linux/Windows install locations (no hardcoded path)
+- A `.env` file (git-ignored) is loaded via `dotenv` and fills config gaps when the wizard has not been run — see `.env.example` for supported vars (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`). Env values do NOT override `~/.config/message-assistant/config.json`; they only fill missing fields
 - Config is stored at `~/.config/message-assistant/config.json` (created by `ma config` wizard)
 - SQLite DB at `~/.config/message-assistant/messages.db` (auto-created, WAL mode, inline schema via `better-sqlite3`)
 - WhatsApp session persists at `~/.config/message-assistant/session/` via LocalAuth
@@ -56,5 +57,4 @@ Within `ma listen`: `/suggest N [--context "..."]`, `/list`, `/send <query>`, `/
 - Linting: ESLint (flat config in `eslint.config.js`) with `typescript-eslint`. `no-explicit-any` and `no-empty` are warnings, not errors.
 - Formatting: Prettier (`.prettierrc`, 100 char width, single quotes, trailing commas).
 - Pre-commit hook (husky + lint-staged) runs `eslint --fix` + `prettier --write` on staged files automatically.
-- `drizzle-orm` is a runtime dep for its type helpers, but not used for schema/migrations.
 - System prompt is in Spanish — agent should preserve locale.

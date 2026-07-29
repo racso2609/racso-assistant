@@ -145,6 +145,10 @@ export class Pipeline {
     const suggestion = await this.getSuggestion(suggestionId);
     const message = msgOverride ?? (await this.storage.getMessage(suggestion.messageId));
     if (!message) throw new Error('Original message not found');
+
+    // Mark the superseded suggestion as rejected so it isn't orphaned with NULL feedback
+    await this.storage.updateSuggestionFeedback(suggestionId, 'rejected');
+
     return this.generateSuggestion(suggestion.messageId, editPrompt, message);
   }
 
