@@ -80,33 +80,43 @@ export class WhatsappPlatform implements IMessagePlatform {
         return
       }
 
-      if (msg.type === 'chat' || msg.type === 'conversation' || msg.type === 'text') {
-        try {
-          const contact = await msg.getContact()
-          const chat = await msg.getChat()
-
-          if (chat.isGroup || msg.from.endsWith('@broadcast') || msg.from.endsWith('@g.us')) {
-            console.log(chalk.dim(`  → skipped (group/broadcast: ${chat.id._serialized})`))
-            return
-          }
-
-          console.log(chalk.dim(`  → processing: contact=${contact.name || contact.pushname || '?'}`))
-
-          this.messageCallback({
-            id: msg.id._serialized,
-            platform: 'whatsapp',
-            from: msg.from,
-            fromName: contact.name || contact.pushname || msg.from,
-            content: msg.body || '',
-            timestamp: new Date((msg.timestamp || Date.now() / 1000) * 1000),
-            conversationId: chat.id._serialized,
-          })
-        } catch (err) {
-          console.error(chalk.red(`  → error: ${err}`))
-        }
-      } else {
+      if (msg.type !== 'chat' && msg.type !== 'conversation' && msg.type !== 'text') {
         console.log(chalk.dim(`  → skipped (type: ${msg.type})`))
+        return
       }
+
+      if (msg.from.endsWith('@broadcast') || msg.from.endsWith('@g.us')) {
+        console.log(chalk.dim(`  → skipped (broadcast/group)`))
+        return
+      }
+
+      try {
+        const chat = await msg.getChat()
+        if (chat.isGroup) {
+          console.log(chalk.dim(`  → skipped (group)`))
+          return
+        }
+      } catch (e) {
+        console.log(chalk.dim(`  → getChat() failed: ${e}, proceeding without chat check`))
+      }
+
+      let contactName = msg.from
+      try {
+        const contact = await msg.getContact()
+        contactName = contact.name || contact.pushname || msg.from
+      } catch (e) {
+        console.log(chalk.dim(`  → getContact() failed: ${e}, using raw from`))
+      }
+
+      this.messageCallback({
+        id: msg.id._serialized,
+        platform: 'whatsapp',
+        from: msg.from,
+        fromName: contactName,
+        content: msg.body || '',
+        timestamp: new Date((msg.timestamp || Date.now() / 1000) * 1000),
+        conversationId: msg.from,
+      })
     }
 
     this.client.on('message', async (msg: any) => processMessage(msg, 'message'))
