@@ -72,12 +72,15 @@ export class WhatsappPlatform implements IMessagePlatform {
       }
     })
 
-    this.client.on('message', async (msg: any) => {
-      console.log(chalk.dim(`[msg event] type=${msg.type} fromMe=${msg.fromMe} hasCallback=${!!this.messageCallback} body="${msg.body?.slice(0, 50)}"`))
+    const processMessage = async (msg: any, source: string) => {
+      console.log(chalk.dim(`[${source}] type=${msg.type} fromMe=${msg.fromMe} from=${msg.from} body="${(msg.body || '').slice(0, 60)}"`))
 
-      if (msg.fromMe || !this.messageCallback) return
+      if (msg.fromMe || !this.messageCallback) {
+        console.log(chalk.dim(`  → filtered: fromMe=${msg.fromMe} hasCallback=${!!this.messageCallback}`))
+        return
+      }
 
-      if (msg.type === 'chat' || msg.type === 'conversation') {
+      if (msg.type === 'chat' || msg.type === 'conversation' || msg.type === 'text') {
         try {
           const contact = await msg.getContact()
           const chat = await msg.getChat()
@@ -87,28 +90,27 @@ export class WhatsappPlatform implements IMessagePlatform {
             return
           }
 
-          console.log(chalk.dim(`  → contact: ${contact.name || contact.pushname || 'unknown'}, chat: ${chat.name || chat.id._serialized}`))
+          console.log(chalk.dim(`  → processing: contact=${contact.name || contact.pushname || '?'}`))
 
           this.messageCallback({
             id: msg.id._serialized,
             platform: 'whatsapp',
             from: msg.from,
             fromName: contact.name || contact.pushname || msg.from,
-            content: msg.body,
+            content: msg.body || '',
             timestamp: new Date((msg.timestamp || Date.now() / 1000) * 1000),
             conversationId: chat.id._serialized,
           })
         } catch (err) {
-          console.error(chalk.red(`  → error processing message: ${err}`))
+          console.error(chalk.red(`  → error: ${err}`))
         }
       } else {
-        console.log(chalk.dim(`  → skipped (unhandled type: ${msg.type})`))
+        console.log(chalk.dim(`  → skipped (type: ${msg.type})`))
       }
-    })
+    }
 
-    this.client.on('message_create', async (msg: any) => {
-      console.log(chalk.dim(`[msg_create event] type=${msg.type} fromMe=${msg.fromMe} body="${msg.body?.slice(0, 50)}"`))
-    })
+    this.client.on('message', async (msg: any) => processMessage(msg, 'message'))
+    this.client.on('message_create', async (msg: any) => processMessage(msg, 'msg_create'))
 
     this.client.on('disconnected', (reason: string) => {
       this.status = 'disconnected'
