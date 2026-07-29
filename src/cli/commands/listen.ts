@@ -236,43 +236,59 @@ export async function listenCommand(
       console.log(chalk.cyan(`\n💭 Generating response for ${chat.contactName}...`))
 
       try {
-        const result = await pipeline.generateSuggestion(lastMsg.id, context, lastMsg)
-        console.log(chalk.green('\n💡 Suggested response:\n'))
-        console.log(chalk.white(result.response.content))
-        console.log()
+        let result = await pipeline.generateSuggestion(lastMsg.id, context, lastMsg)
 
-        const { action: decision } = await prompt<{ action: string }>([
-          {
-            type: 'list',
-            name: 'action',
-            message: 'What do you want to do?',
-            choices: [
-              { name: 'Send as is', value: 'accept' },
-              { name: 'Edit and send', value: 'edit' },
-              { name: 'Reject', value: 'reject' },
-            ],
-          },
-        ])
+        let done = false
+        while (!done) {
+          console.log(chalk.green('\n💡 Suggested response:\n'))
+          console.log(chalk.white(result.response.content))
+          console.log()
 
-        if (decision === 'accept') {
-          const sentId = await pipeline.acceptSuggestion(result.suggestion.id, lastMsg)
-          console.log(chalk.green(`✓ Response sent! (id: ${sentId})`))
-        } else if (decision === 'edit') {
-          const { edited } = await prompt<{ edited: string }>([
+          const { action: decision } = await prompt<{ action: string }>([
             {
-              type: 'editor',
-              name: 'edited',
-              message: 'Edit the response:',
-              default: result.response.content,
+              type: 'list',
+              name: 'action',
+              message: 'What do you want to do?',
+              choices: [
+                { name: 'Send as is', value: 'accept' },
+                { name: 'Edit with prompt', value: 'edit-prompt' },
+                { name: 'Edit manually', value: 'edit' },
+                { name: 'Reject', value: 'reject' },
+              ],
             },
           ])
-          if (edited.trim()) {
-            const sentId = await pipeline.editAndSend(result.suggestion.id, edited, lastMsg)
-            console.log(chalk.green(`✓ Edited response sent! (id: ${sentId})`))
+
+          if (decision === 'accept') {
+            const sentId = await pipeline.acceptSuggestion(result.suggestion.id, lastMsg)
+            console.log(chalk.green(`✓ Response sent! (id: ${sentId})`))
+            done = true
+          } else if (decision === 'edit-prompt') {
+            const { editPrompt } = await prompt<{ editPrompt: string }>([
+              { type: 'input', name: 'editPrompt', message: 'Describe the change:' },
+            ])
+            if (editPrompt.trim()) {
+              console.log(chalk.cyan('🔄 Regenerating...'))
+              result = await pipeline.regenerateWithPrompt(result.suggestion.id, editPrompt, lastMsg)
+            }
+          } else if (decision === 'edit') {
+            const { edited } = await prompt<{ edited: string }>([
+              {
+                type: 'editor',
+                name: 'edited',
+                message: 'Edit the response:',
+                default: result.response.content,
+              },
+            ])
+            if (edited.trim()) {
+              const sentId = await pipeline.editAndSend(result.suggestion.id, edited, lastMsg)
+              console.log(chalk.green(`✓ Edited response sent! (id: ${sentId})`))
+              done = true
+            }
+          } else {
+            await pipeline.rejectSuggestion(result.suggestion.id)
+            console.log(chalk.yellow('✗ Response rejected'))
+            done = true
           }
-        } else {
-          await pipeline.rejectSuggestion(result.suggestion.id)
-          console.log(chalk.yellow('✗ Response rejected'))
         }
 
         chats.splice(chats.indexOf(chat), 1)

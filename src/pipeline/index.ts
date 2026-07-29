@@ -128,6 +128,17 @@ export class Pipeline {
     return sentId
   }
 
+  async regenerateWithPrompt(
+    suggestionId: string,
+    editPrompt: string,
+    msgOverride?: StoredMessage
+  ): Promise<{ suggestion: Suggestion; response: GeneratedResponse }> {
+    const suggestion = await this.getSuggestion(suggestionId)
+    const message = msgOverride ?? await this.storage.getMessage(suggestion.messageId)
+    if (!message) throw new Error('Original message not found')
+    return this.generateSuggestion(suggestion.messageId, editPrompt, message)
+  }
+
   async rejectSuggestion(suggestionId: string): Promise<void> {
     const suggestion = await this.getSuggestion(suggestionId)
     const msg = await this.storage.getMessage(suggestion.messageId)

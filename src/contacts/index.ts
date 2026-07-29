@@ -88,13 +88,25 @@ export class GoogleContacts {
   }
 
   async search(query: string): Promise<ContactResult[]> {
-    const people = google.people({ version: 'v1', auth: this.oauth2Client })
-    const res: any = await (people.people as any).searchContacts({
-      query,
-      personFields: 'names,phoneNumbers,emailAddresses',
-      pageSize: 20,
+    const accessToken = await this.oauth2Client.getAccessToken()
+    const token = accessToken?.token
+    if (!token) throw new Error('Not authenticated')
+
+    const url = new URL('https://people.googleapis.com/v1/people:searchContacts')
+    url.searchParams.set('query', query)
+    url.searchParams.set('readMask', 'names,phoneNumbers,emailAddresses')
+    url.searchParams.set('pageSize', '20')
+
+    const res = await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${token}` },
     })
-    const results: any[] = res?.data?.results || []
+    if (!res.ok) {
+      const text = await res.text()
+      throw new Error(`People API error ${res.status}: ${text}`)
+    }
+
+    const data: any = await res.json()
+    const results: any[] = data?.results || []
     return results.map((r: any) => {
       const person = r.person || {}
       const nameObj = (person.names || [])[0] || {}
