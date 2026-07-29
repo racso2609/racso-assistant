@@ -8,6 +8,7 @@ import { configCommand } from './commands/config.js'
 import { listenCommand } from './commands/listen.js'
 import { suggestCommand } from './commands/suggest.js'
 import { historyCommand } from './commands/history.js'
+import { GoogleContacts } from '../contacts/index.js'
 
 export async function runCLI(argv: string[]): Promise<void> {
   const config = await loadConfig()
@@ -51,7 +52,11 @@ export async function runCLI(argv: string[]): Promise<void> {
 
       const platform = new WhatsappPlatform(cfg.whatsapp?.sessionPath)
 
-      await listenCommand(platform, provider, storage)
+      const contacts = cfg.google?.clientId && cfg.google?.clientSecret
+        ? new GoogleContacts(cfg.google.clientId, cfg.google.clientSecret, cfg.google.refreshToken)
+        : null
+
+      await listenCommand(platform, provider, storage, contacts)
     })
 
   program

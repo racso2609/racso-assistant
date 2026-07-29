@@ -78,6 +78,11 @@ export interface AppConfig {
     apiKey: string
     model?: string
   }
+  google?: {
+    clientId: string
+    clientSecret: string
+    refreshToken?: string
+  }
   defaultProvider: ProviderName
   whatsapp?: {
     sessionPath?: string

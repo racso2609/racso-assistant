@@ -5,6 +5,7 @@ import type { IAIProvider } from '../../core/interfaces/IAIProvider.js'
 import type { IStorage } from '../../core/interfaces/IStorage.js'
 import type { StoredMessage } from '../../core/types.js'
 import { Pipeline } from '../../pipeline/index.js'
+import type { GoogleContacts } from '../../contacts/index.js'
 
 interface PendingChat {
   index: number
@@ -15,10 +16,19 @@ interface PendingChat {
   latestTimestamp: Date
 }
 
+function cleanPhone(raw: string): string {
+  return raw.replace(/[^\d+]/g, '')
+}
+
+function toWhatsAppId(phone: string): string {
+  return `${cleanPhone(phone).replace(/^\+/, '')}@c.us`
+}
+
 export async function listenCommand(
   platform: IMessagePlatform,
   provider: IAIProvider,
-  storage: IStorage
+  storage: IStorage,
+  contacts?: GoogleContacts | null
 ): Promise<void> {
   const pipeline = new Pipeline(platform, provider, storage)
   const chats: PendingChat[] = []
@@ -115,6 +125,7 @@ export async function listenCommand(
       console.log(chalk.bold('\nCommands:'))
       console.log('  /suggest <chat-id> [--context "..."]  Generate a response')
       console.log('  /list                                 Show pending chats')
+      console.log('  /send <query>                         Search contacts and send a message')
       console.log('  /help                                 Show this help')
       console.log('  /quit                                 Disconnect and exit')
       continue
@@ -131,6 +142,80 @@ export async function listenCommand(
             `  [${chat.index}] ${chalk.bold(chat.contactName)} (${count} message${count > 1 ? 's' : ''}): ${chalk.dim(last.content.slice(0, 60))}`
           )
         }
+      }
+      continue
+    }
+
+    const sendMatch = trimmed.match(/^\/send\s+(.+)/)
+    if (sendMatch) {
+      if (!contacts?.hasRefreshToken()) {
+        console.log(chalk.red('Google Contacts not configured. Run `ma config` and set up Google OAuth.'))
+        continue
+      }
+
+      const query = sendMatch[1].trim()
+      console.log(chalk.cyan(`\n🔍 Searching contacts for "${query}"...`))
+
+      try {
+        const results = await contacts.search(query)
+
+        if (results.length === 0) {
+          console.log(chalk.yellow('No contacts found.'))
+          continue
+        }
+
+        console.log()
+        for (let i = 0; i < results.length; i++) {
+          const c = results[i]
+          const phones = c.phoneNumbers.length > 0 ? c.phoneNumbers.join(', ') : chalk.dim('no phone')
+          console.log(`  [${i + 1}] ${chalk.bold(c.name)} — ${phones}`)
+        }
+        console.log()
+
+        const { pick } = await prompt<{ pick: string }>([
+          { type: 'input', name: 'pick', message: 'Pick contact number (or blank to cancel):' },
+        ])
+
+        if (!pick.trim()) continue
+
+        const pickIdx = parseInt(pick) - 1
+        const picked = results[pickIdx]
+        if (!picked) {
+          console.log(chalk.red('Invalid selection.'))
+          continue
+        }
+
+        if (picked.phoneNumbers.length === 0) {
+          console.log(chalk.yellow('Selected contact has no phone numbers.'))
+          continue
+        }
+
+        let targetPhone = picked.phoneNumbers[0]
+        if (picked.phoneNumbers.length > 1) {
+          const { phonePick } = await prompt<{ phonePick: string }>([
+            {
+              type: 'list',
+              name: 'phonePick',
+              message: 'Which phone number?',
+              choices: picked.phoneNumbers.map((p, i) => ({ name: p, value: String(i) })),
+            },
+          ])
+          targetPhone = picked.phoneNumbers[parseInt(phonePick)]
+        }
+
+        const { message } = await prompt<{ message: string }>([
+          { type: 'input', name: 'message', message: `Message to ${picked.name}:` },
+        ])
+
+        if (!message.trim()) continue
+
+        const waId = toWhatsAppId(targetPhone)
+        console.log(chalk.cyan(`\n📤 Sending to ${picked.name} (${waId})...`))
+
+        const sentId = await platform.sendMessage({ to: waId, content: message.trim() })
+        console.log(chalk.green(`✓ Message sent! (id: ${sentId})`))
+      } catch (err) {
+        console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`))
       }
       continue
     }
