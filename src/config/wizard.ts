@@ -21,10 +21,10 @@ export async function runWizard(): Promise<AppConfig> {
       name: 'model',
       message: 'Select Gemini model:',
       choices: [
-        { name: 'gemini-2.0-flash (fast, balanced)', value: 'gemini-2.0-flash' },
+        { name: 'gemini-2.5-flash (fast, balanced)', value: 'gemini-2.5-flash' },
         { name: 'gemini-2.5-pro (best quality, slower)', value: 'gemini-2.5-pro' },
       ],
-      default: 'gemini-2.0-flash',
+      default: 'gemini-2.5-flash',
     },
   ])
 
