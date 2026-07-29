@@ -1,0 +1,6 @@
+dist/
+node_modules/
+.wwebjs_auth/
+.wwebjs_cache/
+pnpm-lock.yaml
+package-lock.json

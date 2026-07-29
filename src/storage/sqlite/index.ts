@@ -1,28 +1,23 @@
-import Database from 'better-sqlite3'
-import { join } from 'node:path'
-import { homedir } from 'node:os'
-import { mkdirSync } from 'node:fs'
-import crypto from 'node:crypto'
-import type {
-  StoredMessage,
-  Suggestion,
-  Conversation,
-  FeedbackType,
-} from '../../core/types.js'
-import type { IStorage } from '../../core/interfaces/IStorage.js'
-import { StorageError } from '../../core/errors.js'
+import Database from 'better-sqlite3';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
+import { mkdirSync } from 'node:fs';
+import crypto from 'node:crypto';
+import type { StoredMessage, Suggestion, Conversation, FeedbackType } from '../../core/types.js';
+import type { IStorage } from '../../core/interfaces/IStorage.js';
+import { StorageError } from '../../core/errors.js';
 
-const DB_DIR = join(homedir(), '.config', 'message-assistant')
-const DB_PATH = join(DB_DIR, 'messages.db')
+const DB_DIR = join(homedir(), '.config', 'message-assistant');
+const DB_PATH = join(DB_DIR, 'messages.db');
 
 export class SQLiteStorage implements IStorage {
-  private db: Database.Database
+  private db: Database.Database;
 
   constructor() {
-    mkdirSync(DB_DIR, { recursive: true })
-    this.db = new Database(DB_PATH)
-    this.db.pragma('journal_mode = WAL')
-    this.migrate()
+    mkdirSync(DB_DIR, { recursive: true });
+    this.db = new Database(DB_PATH);
+    this.db.pragma('journal_mode = WAL');
+    this.migrate();
   }
 
   private migrate(): void {
@@ -68,47 +63,47 @@ export class SQLiteStorage implements IStorage {
       CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id);
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
       CREATE INDEX IF NOT EXISTS idx_suggestions_message ON suggestions(message_id);
-    `)
+    `);
     // ALTER TABLE will throw if column already exists — catch silently
     try {
-      this.db.exec(`ALTER TABLE messages ADD COLUMN responded_at TEXT`)
+      this.db.exec(`ALTER TABLE messages ADD COLUMN responded_at TEXT`);
     } catch {}
   }
   async getOrCreateConversation(
     platform: string,
     contactId: string,
-    contactName: string
+    contactName: string,
   ): Promise<string> {
     const existing = this.db
-      .prepare(
-        'SELECT id FROM conversations WHERE platform = ? AND contact_id = ?'
-      )
-      .get(platform, contactId) as { id: string } | undefined
+      .prepare('SELECT id FROM conversations WHERE platform = ? AND contact_id = ?')
+      .get(platform, contactId) as { id: string } | undefined;
 
     if (existing) {
       this.db
-        .prepare("UPDATE conversations SET updated_at = datetime('now'), contact_name = ? WHERE id = ?")
-        .run(contactName, existing.id)
-      return existing.id
+        .prepare(
+          "UPDATE conversations SET updated_at = datetime('now'), contact_name = ? WHERE id = ?",
+        )
+        .run(contactName, existing.id);
+      return existing.id;
     }
 
-    const id = crypto.randomUUID()
+    const id = crypto.randomUUID();
     this.db
       .prepare(
-        'INSERT INTO conversations (id, platform, contact_id, contact_name) VALUES (?, ?, ?, ?)'
+        'INSERT INTO conversations (id, platform, contact_id, contact_name) VALUES (?, ?, ?, ?)',
       )
-      .run(id, platform, contactId, contactName)
-    return id
+      .run(id, platform, contactId, contactName);
+    return id;
   }
 
   async saveMessage(message: StoredMessage): Promise<void> {
     if (!message.id) {
-      throw new StorageError(`Cannot save message with null/empty id`)
+      throw new StorageError(`Cannot save message with null/empty id`);
     }
     this.db
       .prepare(
         `INSERT INTO messages (id, conversation_id, role, content, platform, contact_id, contact_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         message.id,
@@ -118,39 +113,32 @@ export class SQLiteStorage implements IStorage {
         message.platform,
         message.contactId,
         message.contactName,
-        message.createdAt.toISOString()
-      )
+        message.createdAt.toISOString(),
+      );
   }
 
   async getConversation(conversationId: string): Promise<StoredMessage[]> {
     const rows = this.db
-      .prepare(
-        'SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC'
-      )
-      .all(conversationId) as any[]
+      .prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC')
+      .all(conversationId) as any[];
 
-    return rows.map(this.rowToMessage)
+    return rows.map(this.rowToMessage);
   }
 
-  async getConversationByContact(
-    platform: string,
-    contactId: string
-  ): Promise<StoredMessage[]> {
+  async getConversationByContact(platform: string, contactId: string): Promise<StoredMessage[]> {
     const conv = this.db
-      .prepare(
-        'SELECT id FROM conversations WHERE platform = ? AND contact_id = ?'
-      )
-      .get(platform, contactId) as { id: string } | undefined
+      .prepare('SELECT id FROM conversations WHERE platform = ? AND contact_id = ?')
+      .get(platform, contactId) as { id: string } | undefined;
 
-    if (!conv) return []
-    return this.getConversation(conv.id)
+    if (!conv) return [];
+    return this.getConversation(conv.id);
   }
 
   async saveSuggestion(suggestion: Suggestion): Promise<void> {
     this.db
       .prepare(
         `INSERT INTO suggestions (id, message_id, provider, model, suggested_content, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(
         suggestion.id,
@@ -158,22 +146,22 @@ export class SQLiteStorage implements IStorage {
         suggestion.provider,
         suggestion.model,
         suggestion.suggestedContent,
-        suggestion.createdAt.toISOString()
-      )
+        suggestion.createdAt.toISOString(),
+      );
   }
 
   async updateSuggestionFeedback(
     id: string,
     feedback: FeedbackType,
-    finalContent?: string
+    finalContent?: string,
   ): Promise<void> {
     this.db
       .prepare(
         `UPDATE suggestions
          SET feedback = ?, final_content = ?, updated_at = datetime('now')
-         WHERE id = ?`
+         WHERE id = ?`,
       )
-      .run(feedback, finalContent ?? null, id)
+      .run(feedback, finalContent ?? null, id);
   }
 
   async getConversations(): Promise<Conversation[]> {
@@ -183,9 +171,9 @@ export class SQLiteStorage implements IStorage {
                 (SELECT content FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) as last_message,
                 (SELECT COUNT(*) FROM messages WHERE conversation_id = c.id) as message_count
          FROM conversations c
-         ORDER BY c.updated_at DESC`
+         ORDER BY c.updated_at DESC`,
       )
-      .all() as any[]
+      .all() as any[];
 
     return rows.map((r: any) => ({
       id: r.id,
@@ -195,13 +183,15 @@ export class SQLiteStorage implements IStorage {
       lastMessageAt: new Date(r.updated_at),
       messageCount: r.message_count,
       lastMessage: r.last_message,
-    }))
+    }));
   }
 
   async markConversationResponded(conversationId: string): Promise<void> {
     this.db
-      .prepare("UPDATE messages SET responded_at = datetime('now') WHERE conversation_id = ? AND responded_at IS NULL")
-      .run(conversationId)
+      .prepare(
+        "UPDATE messages SET responded_at = datetime('now') WHERE conversation_id = ? AND responded_at IS NULL",
+      )
+      .run(conversationId);
   }
 
   async getPendingMessages(): Promise<StoredMessage[]> {
@@ -210,22 +200,22 @@ export class SQLiteStorage implements IStorage {
         `SELECT m.* FROM messages m
          WHERE m.role = 'received'
          AND m.responded_at IS NULL
-         ORDER BY m.created_at ASC`
+         ORDER BY m.created_at ASC`,
       )
-      .all() as any[]
+      .all() as any[];
 
-    return rows.map(this.rowToMessage)
+    return rows.map(this.rowToMessage);
   }
 
   async getMessage(id: string): Promise<StoredMessage | null> {
-    const row = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as any
-    if (!row) return null
-    return this.rowToMessage(row)
+    const row = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as any;
+    if (!row) return null;
+    return this.rowToMessage(row);
   }
 
   async getSuggestion(id: string): Promise<Suggestion | null> {
-    const row = this.db.prepare('SELECT * FROM suggestions WHERE id = ?').get(id) as any
-    if (!row) return null
+    const row = this.db.prepare('SELECT * FROM suggestions WHERE id = ?').get(id) as any;
+    if (!row) return null;
     return {
       id: row.id,
       messageId: row.message_id,
@@ -236,11 +226,11 @@ export class SQLiteStorage implements IStorage {
       feedback: row.feedback ?? undefined,
       createdAt: new Date(row.created_at),
       updatedAt: row.updated_at ? new Date(row.updated_at) : undefined,
-    }
+    };
   }
 
   async close(): Promise<void> {
-    this.db.close()
+    this.db.close();
   }
 
   private rowToMessage(row: any): StoredMessage {
@@ -253,6 +243,6 @@ export class SQLiteStorage implements IStorage {
       contactId: row.contact_id,
       contactName: row.contact_name,
       createdAt: new Date(row.created_at),
-    }
+    };
   }
 }

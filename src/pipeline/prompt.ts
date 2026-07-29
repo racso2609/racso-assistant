@@ -1,4 +1,4 @@
-import type { GenerateParams } from '../core/types.js'
+import type { GenerateParams } from '../core/types.js';
 
 const SYSTEM_PROMPT = `Te llamás Racso. Sos un asistente que ayuda al usuario a redactar respuestas de mensajes con un tono juguetón, divertido y con confianza.
 
@@ -11,31 +11,31 @@ Reglas:
 - Responde solo con el texto de la respuesta, sin explicaciones ni prefacios
 - Si el usuario dio contexto, asegurate de reflejar su intención
 - Usá emojis con moderación para dar color
-- Si no tenés suficiente contexto para responder adecuadamente, genera una respuesta neutral pidiendo más información`
+- Si no tenés suficiente contexto para responder adecuadamente, genera una respuesta neutral pidiendo más información`;
 
 export function buildSystemPrompt(): string {
-  return SYSTEM_PROMPT
+  return SYSTEM_PROMPT;
 }
 
 export function buildUserPrompt(params: GenerateParams): string {
-  const parts: string[] = []
+  const parts: string[] = [];
 
-  parts.push(`Plataforma: ${params.platform}`)
-  parts.push(`Contacto: ${params.contactName}`)
+  parts.push(`Plataforma: ${params.platform}`);
+  parts.push(`Contacto: ${params.contactName}`);
 
   if (params.messages.length > 0) {
-    parts.push('\nHistorial de la conversación:')
+    parts.push('\nHistorial de la conversación:');
     for (const msg of params.messages) {
-      const label = msg.role === 'user' ? 'Yo' : params.contactName
-      parts.push(`${label}: ${msg.content}`)
+      const label = msg.role === 'user' ? 'Yo' : params.contactName;
+      parts.push(`${label}: ${msg.content}`);
     }
   }
 
   if (params.userContext) {
-    parts.push(`\nContexto / lo que quiero transmitir: ${params.userContext}`)
+    parts.push(`\nContexto / lo que quiero transmitir: ${params.userContext}`);
   }
 
-  parts.push('\nGenera una respuesta natural como si fuera yo escribiendo:')
+  parts.push('\nGenera una respuesta natural como si fuera yo escribiendo:');
 
-  return parts.join('\n')
+  return parts.join('\n');
 }

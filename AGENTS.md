@@ -15,12 +15,16 @@ CLI tool (`ma`) that listens to WhatsApp messages, generates AI response suggest
 
 ## Commands
 
-| Script | Action |
-|---|---|
-| `pnpm dev` | Run with `tsx src/index.ts` (dev) |
-| `pnpm build` | Bundle with `tsup` to `dist/` |
-| `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm start` | Run compiled `dist/index.js` |
+| Script              | Action                            |
+| ------------------- | --------------------------------- |
+| `pnpm dev`          | Run with `tsx src/index.ts` (dev) |
+| `pnpm build`        | Bundle with `tsup` to `dist/`     |
+| `pnpm typecheck`    | `tsc --noEmit`                    |
+| `pnpm start`        | Run compiled `dist/index.js`      |
+| `pnpm lint`         | Run ESLint on the project         |
+| `pnpm lint:fix`     | Run ESLint and auto-fix issues    |
+| `pnpm format`       | Format all files with Prettier    |
+| `pnpm format:check` | Check formatting without writing  |
 
 CLI subcommands: `ma listen`, `ma suggest <message-id>`, `ma history [conversation-id]`, `ma config`.
 
@@ -46,7 +50,10 @@ Within `ma listen`: `/suggest N [--context "..."]`, `/list`, `/send <query>`, `/
 
 ## State
 
-- No tests, no linter, no formatter configured.
-- Only `pnpm typecheck` is available for verification.
+- No tests configured.
+- Verification: `pnpm typecheck`, `pnpm lint`, `pnpm format:check`.
+- Linting: ESLint (flat config in `eslint.config.js`) with `typescript-eslint`. `no-explicit-any` and `no-empty` are warnings, not errors.
+- Formatting: Prettier (`.prettierrc`, 100 char width, single quotes, trailing commas).
+- Pre-commit hook (husky + lint-staged) runs `eslint --fix` + `prettier --write` on staged files automatically.
 - `drizzle-orm` is a runtime dep for its type helpers, but not used for schema/migrations.
 - System prompt is in Spanish — agent should preserve locale.
