@@ -11,5 +11,6 @@ export interface IStorage {
   getMessage(id: string): Promise<StoredMessage | null>
   getSuggestion(id: string): Promise<Suggestion | null>
   getPendingMessages(): Promise<StoredMessage[]>
+  markConversationResponded(conversationId: string): Promise<void>
   close(): Promise<void>
 }

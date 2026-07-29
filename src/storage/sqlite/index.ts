@@ -69,8 +69,11 @@ export class SQLiteStorage implements IStorage {
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
       CREATE INDEX IF NOT EXISTS idx_suggestions_message ON suggestions(message_id);
     `)
+    // ALTER TABLE will throw if column already exists — catch silently
+    try {
+      this.db.exec(`ALTER TABLE messages ADD COLUMN responded_at TEXT`)
+    } catch {}
   }
-
   async getOrCreateConversation(
     platform: string,
     contactId: string,
@@ -195,15 +198,18 @@ export class SQLiteStorage implements IStorage {
     }))
   }
 
+  async markConversationResponded(conversationId: string): Promise<void> {
+    this.db
+      .prepare("UPDATE messages SET responded_at = datetime('now') WHERE conversation_id = ? AND responded_at IS NULL")
+      .run(conversationId)
+  }
+
   async getPendingMessages(): Promise<StoredMessage[]> {
     const rows = this.db
       .prepare(
         `SELECT m.* FROM messages m
          WHERE m.role = 'received'
-         AND NOT EXISTS (
-           SELECT 1 FROM suggestions s
-           WHERE s.message_id = m.id AND s.feedback IS NOT NULL
-         )
+         AND m.responded_at IS NULL
          ORDER BY m.created_at ASC`
       )
       .all() as any[]

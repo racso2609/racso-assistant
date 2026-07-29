@@ -75,6 +75,8 @@ export class Pipeline {
     const message = msgOverride ?? await this.storage.getMessage(suggestion.messageId)
     if (!message) throw new Error('Original message not found')
 
+    await this.storage.markConversationResponded(message.conversationId)
+
     const sentId = await this.platform.sendMessage({
       to: message.contactId,
       content: suggestion.suggestedContent,
@@ -103,6 +105,8 @@ export class Pipeline {
     const message = msgOverride ?? await this.storage.getMessage(suggestion.messageId)
     if (!message) throw new Error('Original message not found')
 
+    await this.storage.markConversationResponded(message.conversationId)
+
     const sentId = await this.platform.sendMessage({
       to: message.contactId,
       content: editedContent,
@@ -125,7 +129,12 @@ export class Pipeline {
   }
 
   async rejectSuggestion(suggestionId: string): Promise<void> {
+    const suggestion = await this.getSuggestion(suggestionId)
+    const msg = await this.storage.getMessage(suggestion.messageId)
     await this.storage.updateSuggestionFeedback(suggestionId, 'rejected')
+    if (msg) {
+      await this.storage.markConversationResponded(msg.conversationId)
+    }
   }
 
   private async getSuggestion(id: string): Promise<Suggestion> {
