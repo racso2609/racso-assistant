@@ -79,7 +79,7 @@ export class SQLiteStorage implements IStorage {
 
     if (existing) {
       this.db
-        .prepare('UPDATE conversations SET updated_at = datetime("now"), contact_name = ? WHERE id = ?')
+        .prepare("UPDATE conversations SET updated_at = datetime('now'), contact_name = ? WHERE id = ?")
         .run(contactName, existing.id)
       return existing.id
     }
