@@ -49,7 +49,7 @@ export async function runCLI(argv: string[]): Promise<void> {
         process.exit(1)
       }
 
-      const platform = new WhatsappPlatform(cfg.whatsapp)
+      const platform = new WhatsappPlatform()
 
       await listenCommand(platform, provider, storage)
     })
@@ -83,7 +83,7 @@ export async function runCLI(argv: string[]): Promise<void> {
         process.exit(1)
       }
 
-      const platform = new WhatsappPlatform(cfg.whatsapp)
+      const platform = new WhatsappPlatform()
 
       await suggestCommand(messageId, provider, storage, platform, options.context)
       await storage.close()

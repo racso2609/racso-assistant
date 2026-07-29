@@ -1,6 +1,6 @@
 import WhatsAppWeb from 'whatsapp-web.js'
 type ClientType = InstanceType<typeof WhatsAppWeb.Client>
-const { Client, LocalAuth } = WhatsAppWeb
+const { Client, NoAuth } = WhatsAppWeb
 import QRCode from 'qrcode'
 import chalk from 'chalk'
 import type { IMessagePlatform } from '../../core/interfaces/IMessagePlatform.js'
@@ -18,10 +18,6 @@ function findChromePath(): string | undefined {
   }
 }
 
-interface WhatsappConfig {
-  sessionPath?: string
-}
-
 export class WhatsappPlatform implements IMessagePlatform {
   readonly name = 'whatsapp'
   readonly platformType: PlatformType = 'whatsapp'
@@ -30,7 +26,7 @@ export class WhatsappPlatform implements IMessagePlatform {
   private messageCallback: ((message: IncomingMessage) => void) | null = null
   private qrResolve: (() => void) | null = null
 
-  constructor(config?: WhatsappConfig) {
+  constructor() {
     const chromePath = findChromePath()
     const puppeteerOpts: Record<string, any> = {
       headless: true,
@@ -39,9 +35,7 @@ export class WhatsappPlatform implements IMessagePlatform {
     if (chromePath) puppeteerOpts.executablePath = chromePath
 
     this.client = new Client({
-      authStrategy: new LocalAuth({
-        dataPath: config?.sessionPath,
-      }),
+      authStrategy: new NoAuth(),
       puppeteer: puppeteerOpts,
     })
 
@@ -87,6 +81,11 @@ export class WhatsappPlatform implements IMessagePlatform {
         try {
           const contact = await msg.getContact()
           const chat = await msg.getChat()
+
+          if (chat.isGroup || msg.from.endsWith('@broadcast') || msg.from.endsWith('@g.us')) {
+            console.log(chalk.dim(`  → skipped (group/broadcast: ${chat.id._serialized})`))
+            return
+          }
 
           console.log(chalk.dim(`  → contact: ${contact.name || contact.pushname || 'unknown'}, chat: ${chat.name || chat.id._serialized}`))
 
