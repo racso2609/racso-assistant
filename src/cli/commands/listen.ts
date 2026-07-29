@@ -6,6 +6,7 @@ import type { IStorage } from '../../core/interfaces/IStorage.js';
 import type { StoredMessage } from '../../core/types.js';
 import { Pipeline } from '../../pipeline/index.js';
 import type { GoogleContacts } from '../../contacts/index.js';
+import { shutdownGracefully } from '../lifecycle.js';
 
 interface PendingChat {
   index: number;
@@ -111,7 +112,7 @@ export async function listenCommand(
     await platform.connect();
   } catch (err) {
     console.error(chalk.red('Failed to connect:'), err);
-    process.exit(1);
+    await shutdownGracefully('error');
   }
 
   console.log(chalk.green('\n✓ Listening for messages. Type /help for commands.\n'));
@@ -131,10 +132,7 @@ export async function listenCommand(
     const trimmed = action.trim();
 
     if (trimmed === '/quit' || trimmed === '/exit') {
-      console.log(chalk.yellow('\nDisconnecting...'));
-      await platform.disconnect();
-      await storage.close();
-      process.exit(0);
+      await shutdownGracefully('quit');
     }
 
     if (trimmed === '/help') {

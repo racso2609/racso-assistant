@@ -3,8 +3,6 @@ import { loadConfig } from './config/index.js';
 import { runWizard } from './config/wizard.js';
 import { runCLI } from './cli/index.js';
 
-process.on('SIGINT', () => process.exit(0));
-
 async function main() {
   const userArgs = process.argv.slice(2).filter((a) => !a.endsWith('.ts') && !a.endsWith('.js'));
 

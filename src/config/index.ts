@@ -33,9 +33,5 @@ export function validateProviderConfig(config: AppConfig, provider: string): str
     if (!config.gemini?.apiKey) return 'GEMINI_API_KEY not configured';
     return null;
   }
-  if (provider === 'anthropic') {
-    if (!config.anthropic?.apiKey) return 'ANTHROPIC_API_KEY not configured';
-    return null;
-  }
   return `Unknown provider: ${provider}`;
 }

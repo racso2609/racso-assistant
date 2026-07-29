@@ -6,7 +6,7 @@ export type MessageRole = 'received' | 'sent' | 'ai_suggestion';
 
 export type FeedbackType = 'accepted' | 'edited' | 'rejected';
 
-export type ProviderName = 'gemini' | 'anthropic';
+export type ProviderName = 'gemini';
 
 export interface IncomingMessage {
   id: string;
@@ -71,10 +71,6 @@ export interface Conversation {
 
 export interface AppConfig {
   gemini?: {
-    apiKey: string;
-    model?: string;
-  };
-  anthropic?: {
     apiKey: string;
     model?: string;
   };

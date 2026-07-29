@@ -33,10 +33,11 @@ CLI subcommands: `ma listen`, `ma suggest <message-id>`, `ma history [conversati
 ```
 src/index.ts          — entrypoint, dispatches to CLI or config wizard
 src/cli/index.ts      — commander-based CLI, wires all commands
+src/cli/lifecycle.ts  — registerRuntimeResources + shutdownGracefully (SIGINT/SIGTERM/SIGHUP → disconnect/storage.close)
 src/pipeline/index.ts — Pipeline class: handleIncomingMessage → generateSuggestion → accept/edit/reject
 src/core/interfaces/  — IAIProvider, IMessagePlatform, IStorage
 src/core/types.ts     — shared types (AppConfig, IncomingMessage, StoredMessage, etc.)
-src/providers/        — google-gemini (only implemented); Anthropic is a stub
+src/providers/        — google-gemini (only implemented). ProviderName is `'gemini'`; adding a new provider = extend the union + AppConfig + wizard menu + factory branch in cli/index.ts
 src/platforms/        — whatsapp (only implemented; uses whatsapp-web.js)
 src/storage/sqlite/   — SQLite via better-sqlite3 (raw SQL, no drizzle-kit/migrations)
 src/config/           — load/save config at ~/.config/message-assistant/config.json + inquirer wizard

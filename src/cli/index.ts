@@ -9,6 +9,8 @@ import { listenCommand } from './commands/listen.js';
 import { suggestCommand } from './commands/suggest.js';
 import { historyCommand } from './commands/history.js';
 import { GoogleContacts } from '../contacts/index.js';
+import type { IAIProvider } from '../core/interfaces/IAIProvider.js';
+import { registerRuntimeResources, shutdownGracefully } from './lifecycle.js';
 
 export async function runCLI(argv: string[]): Promise<void> {
   const config = await loadConfig();
@@ -23,11 +25,7 @@ export async function runCLI(argv: string[]): Promise<void> {
   program
     .command('listen')
     .description('Start listening for incoming messages')
-    .option(
-      '-p, --provider <name>',
-      'AI provider to use (gemini, anthropic)',
-      config.defaultProvider,
-    )
+    .option('-p, --provider <name>', 'AI provider to use (gemini)', config.defaultProvider)
     .action(async (options) => {
       const cfg = await loadConfig();
 
@@ -38,19 +36,16 @@ export async function runCLI(argv: string[]): Promise<void> {
         process.exit(1);
       }
 
-      const storage = new SQLiteStorage();
-
-      let provider;
+      let provider: IAIProvider;
       if (options.provider === 'gemini' && cfg.gemini) {
         provider = new GeminiProvider(cfg.gemini.apiKey, cfg.gemini.model);
-      } else if (options.provider === 'anthropic' && cfg.anthropic) {
-        console.error(chalk.red('Anthropic provider not yet implemented'));
-        process.exit(1);
       } else {
         console.error(chalk.red(`Provider "${options.provider}" not configured`));
+        console.log(chalk.yellow('Run `ma config` to set up your API keys'));
         process.exit(1);
       }
 
+      const storage = new SQLiteStorage();
       const platform = new WhatsappPlatform(cfg.whatsapp?.sessionPath);
 
       const contacts =
@@ -62,7 +57,14 @@ export async function runCLI(argv: string[]): Promise<void> {
             )
           : null;
 
-      await listenCommand(platform, provider, storage, contacts);
+      registerRuntimeResources({ platform, storage });
+
+      try {
+        await listenCommand(platform, provider, storage, contacts);
+      } catch (e) {
+        console.error(chalk.red(`Fatal error: ${e instanceof Error ? e.message : e}`));
+        await shutdownGracefully('error');
+      }
     });
 
   program
@@ -81,23 +83,22 @@ export async function runCLI(argv: string[]): Promise<void> {
         process.exit(1);
       }
 
-      const storage = new SQLiteStorage();
-
-      let provider;
+      let provider: IAIProvider;
       if (options.provider === 'gemini' && cfg.gemini) {
         provider = new GeminiProvider(cfg.gemini.apiKey, cfg.gemini.model);
-      } else if (options.provider === 'anthropic' && cfg.anthropic) {
-        console.error(chalk.red('Anthropic provider not yet implemented'));
-        process.exit(1);
       } else {
         console.error(chalk.red(`Provider "${options.provider}" not configured`));
+        console.log(chalk.yellow('Run `ma config` to set up your API keys'));
         process.exit(1);
       }
 
+      const storage = new SQLiteStorage();
       const platform = new WhatsappPlatform(cfg.whatsapp?.sessionPath);
 
+      registerRuntimeResources({ storage });
+
       await suggestCommand(messageId, provider, storage, platform, options.context);
-      await storage.close();
+      await shutdownGracefully('done');
     });
 
   program
@@ -106,8 +107,9 @@ export async function runCLI(argv: string[]): Promise<void> {
     .argument('[conversation-id]', 'Conversation ID to view')
     .action(async (conversationId) => {
       const storage = new SQLiteStorage();
+      registerRuntimeResources({ storage });
       await historyCommand(storage, conversationId);
-      await storage.close();
+      await shutdownGracefully('done');
     });
 
   await program.parseAsync(argv);

@@ -36,33 +36,6 @@ async function configureGemini(existing?: AppConfig): Promise<AppConfig> {
   return merge(existing || { defaultProvider: 'gemini' }, { gemini: { apiKey: geminiKey, model } });
 }
 
-async function configureAnthropic(existing?: AppConfig): Promise<AppConfig> {
-  const { enable } = await inquirer.prompt<{ enable: boolean }>([
-    {
-      type: 'confirm',
-      name: 'enable',
-      message: 'Configure Anthropic (Claude)?',
-      default: !!existing?.anthropic,
-    },
-  ]);
-
-  if (!enable) return merge(existing || { defaultProvider: 'gemini' }, { anthropic: undefined });
-
-  const { anthropicKey } = await inquirer.prompt<{ anthropicKey: string }>([
-    {
-      type: 'input',
-      name: 'anthropicKey',
-      message: 'Anthropic API key:',
-      default: existing?.anthropic?.apiKey || '',
-      validate: (v: string) => v.length > 0 || 'API key is required',
-    },
-  ]);
-
-  return merge(existing || { defaultProvider: 'gemini' }, {
-    anthropic: { apiKey: anthropicKey, model: 'claude-sonnet-4-20250514' },
-  });
-}
-
 async function configureGoogle(existing?: AppConfig): Promise<AppConfig> {
   const base = existing || { defaultProvider: 'gemini' };
 
@@ -147,7 +120,6 @@ export async function runWizard(): Promise<AppConfig> {
 
   while (true) {
     const geminiStatus = config.gemini?.apiKey ? chalk.green('✓') : chalk.red('✗');
-    const anthropicStatus = config.anthropic?.apiKey ? chalk.green('✓') : chalk.dim('—');
     const googleStatus = config.google?.refreshToken
       ? chalk.green('✓')
       : config.google?.clientId
@@ -164,7 +136,6 @@ export async function runWizard(): Promise<AppConfig> {
             name: `${geminiStatus} Gemini API (${config.gemini?.model || 'not set'})`,
             value: 'gemini',
           },
-          { name: `${anthropicStatus} Anthropic / Claude`, value: 'anthropic' },
           { name: `${googleStatus} Google Contacts (for /send)`, value: 'google' },
           new (inquirer as any).Separator(),
           { name: `💾 Save and exit`, value: 'save' },
@@ -180,7 +151,6 @@ export async function runWizard(): Promise<AppConfig> {
     }
 
     if (section === 'gemini') config = await configureGemini(config);
-    else if (section === 'anthropic') config = await configureAnthropic(config);
     else if (section === 'google') config = await configureGoogle(config);
   }
 
